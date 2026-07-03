@@ -1,42 +1,70 @@
 import { Link } from "react-router-dom";
 import { useMyEnrollments } from "../queries/enrollment.queries";
 import { KolamProgress } from "../components/KolamProgress";
-import { Spinner } from "../components/Spinner";
-import { ErrorNote } from "../components/ErrorNote";
+import { SkeletonRowList } from "../components/Skeleton";
+import { ErrorState } from "../components/ErrorState";
+import { EmptyState } from "../components/EmptyState";
 import { useAuth } from "../hooks/useAuth";
+import { usePageTitle } from "../hooks/usePageTitle";
+
+function StatCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="card p-5">
+      <p className="eyebrow">{label}</p>
+      <p className="mt-2 font-display text-fluid-2xl font-extrabold tracking-tight text-ink">{value}</p>
+    </div>
+  );
+}
 
 export function MyLearning() {
+  usePageTitle("My learning");
   const { user } = useAuth();
-  const { data, isLoading, isError } = useMyEnrollments();
+  const { data, isLoading, isError, refetch } = useMyEnrollments();
+
+  const totalCourses = data?.length ?? 0;
+  const lessonsDone = data?.reduce((sum, e) => sum + e.completedLessons, 0) ?? 0;
+  const totalLessons = data?.reduce((sum, e) => sum + e.totalLessons, 0) ?? 0;
+  const completionRate = totalLessons > 0 ? Math.round((lessonsDone / totalLessons) * 100) : 0;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-12">
-      <p className="eyebrow text-khaki">Student desk</p>
-      <h1 className="mt-1 font-display text-4xl font-extrabold">{user?.name.split(" ")[0]}'s learning</h1>
+    <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+      <p className="eyebrow">Student desk</p>
+      <h1 className="mt-1 font-display text-fluid-3xl font-extrabold tracking-tight text-ink">{user?.name.split(" ")[0]}'s learning</h1>
 
-      {isLoading && <Spinner label="Fetching your courses" />}
-      {isError && <ErrorNote message="Couldn't load your enrollments." />}
+      {data && data.length > 0 && (
+        <div className="mt-7 grid grid-cols-3 gap-4">
+          <StatCard label="Courses" value={String(totalCourses)} />
+          <StatCard label="Lessons done" value={String(lessonsDone)} />
+          <StatCard label="Completion" value={`${completionRate}%`} />
+        </div>
+      )}
+
+      {isLoading && <div className="mt-8"><SkeletonRowList /></div>}
+      {isError && (
+        <div className="mt-8">
+          <ErrorState message="Couldn't load your enrollments.">
+            <button className="btn-primary" onClick={() => refetch()}>Try again</button>
+          </ErrorState>
+        </div>
+      )}
 
       {data && data.length === 0 && (
-        <div className="card mt-8 p-8 text-center">
-          <p className="font-display text-lg font-semibold">Your board is empty</p>
-          <p className="mt-1 text-sm text-khaki">Enroll in a course and your first dot appears here.</p>
-          <Link to="/" className="btn-primary mt-4">Browse courses</Link>
+        <div className="mt-8">
+          <EmptyState variant="learning" title="Your board is empty" subtitle="Enroll in a course and your first dot appears here.">
+            <Link to="/" className="btn-primary">Browse courses</Link>
+          </EmptyState>
         </div>
       )}
 
       <div className="mt-8 space-y-4">
-        {data?.map(e => (
-          <Link key={e.id} to={`/courses/${e.course.id}`} className="card block p-6 transition-transform hover:-translate-y-0.5">
+        {data?.map((e, i) => (
+          <Link key={e.id} to={`/courses/${e.course.id}`} className="card-interactive block animate-fade-up p-6" style={{ animationDelay: `${i * 60}ms` }}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h2 className="font-display text-xl font-semibold">{e.course.title}</h2>
-                <p className="mt-1 font-mono text-xs text-khaki">by {e.course.instructor.name}</p>
+                <h2 className="font-display text-xl font-semibold text-ink">{e.course.title}</h2>
+                <p className="mt-1 font-mono text-xs text-muted">by {e.course.instructor.name}</p>
               </div>
-              <span className={
-                "border-2 px-3 py-1 font-mono text-xs " +
-                (e.progress === 100 ? "border-ink bg-marigold" : "border-ink/30 text-khaki")
-              }>
+              <span className={e.progress === 100 ? "pill-accent" : "pill-muted"}>
                 {e.progress === 100 ? "Complete" : `${e.progress}%`}
               </span>
             </div>
